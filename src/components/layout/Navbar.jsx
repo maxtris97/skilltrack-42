@@ -1,27 +1,26 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Calendar, Flame, Menu, Sparkles, LogOut, User } from 'lucide-react';
+import { useNavigate, Link } from 'react-router-dom';
+import { Calendar, Menu, Sparkles, LogOut, BookOpen } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getIndiaTodayDate, formatDisplayDate } from '../../utils/dateUtils';
 
-export default function Navbar({ onToggleSidebar, onOpenMobileNav, isSidebarCollapsed }) {
+export default function Navbar({ onToggleSidebar, onOpenMobileNav }) {
   const { user, profile, signOut } = useAuth();
   const navigate = useNavigate();
 
-  // Calculate day difference relative to start date Nov 20, 2026
-  const startDate = new Date('2026-11-20T00:00:00');
-  const now = new Date();
-  const diffTime = now - startDate;
-  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
-  const currentDayNumber = diffDays >= 1 && diffDays <= 42 ? diffDays : (diffDays > 42 ? 42 : 1);
-
-  const formattedDate = now.toLocaleDateString('en-US', {
+  const todayIST = getIndiaTodayDate();
+  const formattedDate = formatDisplayDate(todayIST, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
   });
 
-  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Learner';
+  const displayName =
+    profile?.display_name ||
+    user?.user_metadata?.display_name ||
+    user?.email?.split('@')[0] ||
+    'Learner';
   const initial = displayName.charAt(0).toUpperCase();
 
   const handleSignOut = async () => {
@@ -30,7 +29,7 @@ export default function Navbar({ onToggleSidebar, onOpenMobileNav, isSidebarColl
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-surface-border bg-canvas/80 px-4 backdrop-blur-md lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-surface-border bg-canvas/85 px-4 backdrop-blur-md lg:px-8">
       {/* Left: Hamburger for mobile + Toggle for desktop sidebar */}
       <div className="flex items-center gap-3">
         <button
@@ -50,10 +49,11 @@ export default function Navbar({ onToggleSidebar, onOpenMobileNav, isSidebarColl
           <Menu className="h-4 w-4" />
         </button>
 
-        {/* Roadmap Day Pill */}
-        <div className="flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300 shadow-sm">
-          <Flame className="h-3.5 w-3.5 text-indigo-400 animate-pulse" />
-          <span>Roadmap: <strong className="text-white">Day {currentDayNumber}</strong> of 42</span>
+        {/* Continuous Learning Pill */}
+        <div className="flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300">
+          <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
+          <span className="hidden sm:inline">Continuous Growth</span>
+          <span className="sm:hidden">SkillTrack</span>
         </div>
 
         <div className="hidden sm:flex items-center gap-1.5 text-xs text-slate-400">
@@ -62,22 +62,29 @@ export default function Navbar({ onToggleSidebar, onOpenMobileNav, isSidebarColl
         </div>
       </div>
 
-      {/* Right: Quick Stats & User Profile / Logout */}
-      <div className="flex items-center gap-3">
-        <div className="hidden md:flex items-center gap-2 rounded-lg border border-surface-border bg-surface/60 px-3 py-1.5 text-xs text-slate-300">
-          <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-          <span>Goal: <span className="font-semibold text-emerald-400">Dec 31, 2026</span></span>
-        </div>
+      {/* Right: Quick Journal link, User Profile & Logout */}
+      <div className="flex items-center gap-2.5">
+        <Link
+          to="/notes"
+          className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-surface px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-surface-elevated hover:text-white transition-colors"
+          title="Open Code & Learning Journal"
+        >
+          <BookOpen className="h-3.5 w-3.5 text-indigo-400" />
+          <span>Journal</span>
+        </Link>
 
         {/* User Chip */}
-        <div className="flex items-center gap-2 rounded-xl border border-surface-border bg-surface px-2.5 py-1.5 text-xs text-slate-200">
+        <Link
+          to="/settings"
+          className="flex items-center gap-2 rounded-xl border border-surface-border bg-surface px-2.5 py-1.5 text-xs text-slate-200 hover:border-indigo-500/40 transition-colors"
+        >
           <div className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-[11px] font-bold text-white shadow-sm">
             {initial}
           </div>
           <span className="font-medium hidden sm:inline max-w-[120px] truncate" title={displayName}>
             {displayName}
           </span>
-        </div>
+        </Link>
 
         {/* Sign Out Button */}
         {user && (

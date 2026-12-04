@@ -163,10 +163,10 @@ export default function AuthPage() {
             <Sparkles className="h-6 w-6" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white">
-            SkillTrack <span className="text-indigo-400">42</span>
+            Skill<span className="text-indigo-400">Track</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Personal Placement & Technical Learning Platform
+            Personal Learning, Skills &amp; Life Progress Tracker
           </p>
         </div>
 

@@ -46,6 +46,8 @@ export const DSA_PATTERNS = [
   'Other / Custom Pattern',
 ];
 
+export const DSA_LANGUAGES = ['Java', 'C#', 'Python', 'Both', 'Multiple'];
+
 export const BIG_O_COMPLEXITIES = [
   'O(1)',
   'O(log N)',
@@ -125,6 +127,9 @@ export async function createDsaProblem(userId, problemData) {
       mistakes: problemData.mistakes?.trim() || '',
       revision_notes: problemData.revision_notes?.trim() || '',
       solved_date: isSolved ? problemData.solved_date || today : null,
+      attempts_count: Math.max(1, Number(problemData.attempts_count) || 1),
+      next_revision_date: problemData.next_revision_date || null,
+      last_revised_at: problemData.last_revised_at || null,
     };
 
     const { data, error } = await supabase
@@ -202,6 +207,10 @@ export async function updateDsaProblem(problemId, updates) {
     if (updates.space_complexity !== undefined) payload.space_complexity = updates.space_complexity.trim();
     if (updates.mistakes !== undefined) payload.mistakes = updates.mistakes.trim();
     if (updates.revision_notes !== undefined) payload.revision_notes = updates.revision_notes.trim();
+    if (updates.attempts_count !== undefined) payload.attempts_count = Math.max(1, Number(updates.attempts_count) || 1);
+    if (updates.next_revision_date !== undefined) payload.next_revision_date = updates.next_revision_date || null;
+    if (updates.last_revised_at !== undefined) payload.last_revised_at = updates.last_revised_at || null;
+    if (updates.revision_history !== undefined) payload.revision_history = updates.revision_history;
 
     const { data, error } = await supabase
       .from('dsa_problems')
@@ -252,23 +261,63 @@ export async function quickUpdateDsaStatus(problemId, newStatus) {
 }
 
 /**
- * Computes all DSA metrics from a list of problems.
- * CRITICAL RULE: Only status === 'Solved' counts toward solved targets!
+ * Records a repeated attempt on a problem, incrementing attempts_count and appending to revision_history.
  */
-export function getDsaMetrics(problems = []) {
+export async function logDsaAttempt(problem, newStatus = null, attemptNote = '') {
+  if (!isSupabaseConfigured || !supabase || !problem?.id) {
+    return { data: null, error: 'Missing problem ID.' };
+  }
+
+  try {
+    const today = getIndiaTodayDate();
+    const prevHistory = Array.isArray(problem.revision_history) ? problem.revision_history : [];
+    const nextAttempts = (Number(problem.attempts_count) || 1) + 1;
+    const statusToSet = newStatus || problem.status;
+
+    const entry = {
+      date: today,
+      attempt: nextAttempts,
+      status: statusToSet,
+      note: (attemptNote || '').trim(),
+    };
+
+    const updates = {
+      attempts_count: nextAttempts,
+      revision_history: [entry, ...prevHistory].slice(0, 20),
+      status: statusToSet,
+    };
+    if (statusToSet === 'Solved' && !problem.solved_date) {
+      updates.solved_date = today;
+    }
+
+    return updateDsaProblem(problem.id, updates);
+  } catch (err) {
+    return { data: null, error: err.message || 'Failed to log attempt.' };
+  }
+}
+
+/**
+ * Computes all DSA metrics from a list of problems.
+ * CRITICAL RULE: Only status === 'Solved' counts toward solved counts!
+ */
+export function getDsaMetrics(problems = [], todayDate = getIndiaTodayDate()) {
   const total = problems.length;
   let solved = 0;
   let needsRevision = 0;
   let attempted = 0;
   let notStarted = 0;
+  let dueForRevision = 0;
 
   const difficulty = { Easy: 0, Medium: 0, Hard: 0 };
+  const solvedDifficulty = { Easy: 0, Medium: 0, Hard: 0 };
   const patterns = {};
-  const languages = { Java: 0, Python: 0, Both: 0 };
+  const languages = { Java: 0, 'C#': 0, Python: 0, Both: 0, Multiple: 0 };
+  const languageSolved = { Java: 0, 'C#': 0, Python: 0, Both: 0, Multiple: 0 };
+  const topicMap = {};
 
   problems.forEach((p) => {
-    // Status counting - STRICT METRIC ISOLATION
-    if (p.status === 'Solved') {
+    const isSolved = p.status === 'Solved';
+    if (isSolved) {
       solved += 1;
     } else if (p.status === 'Needs Revision') {
       needsRevision += 1;
@@ -278,29 +327,58 @@ export function getDsaMetrics(problems = []) {
       notStarted += 1;
     }
 
-    // Difficulty counting
-    if (p.difficulty && difficulty[p.difficulty] !== undefined) {
-      difficulty[p.difficulty] += 1;
+    if (p.status === 'Needs Revision' || (p.next_revision_date && p.next_revision_date <= todayDate)) {
+      dueForRevision += 1;
     }
 
-    // Pattern counting
+    if (p.difficulty && difficulty[p.difficulty] !== undefined) {
+      difficulty[p.difficulty] += 1;
+      if (isSolved) solvedDifficulty[p.difficulty] += 1;
+    }
+
     if (p.pattern) {
       patterns[p.pattern] = (patterns[p.pattern] || 0) + 1;
     }
 
-    // Language counting
-    if (p.language && languages[p.language] !== undefined) {
-      languages[p.language] += 1;
+    if (p.language) {
+      languages[p.language] = (languages[p.language] || 0) + 1;
+      if (isSolved) {
+        languageSolved[p.language] = (languageSolved[p.language] || 0) + 1;
+      }
     }
+
+    const topicName = p.topic || 'General';
+    if (!topicMap[topicName]) {
+      topicMap[topicName] = { topic: topicName, total: 0, solved: 0, attempted: 0, needsRevision: 0 };
+    }
+    topicMap[topicName].total += 1;
+    if (isSolved) topicMap[topicName].solved += 1;
+    else if (p.status === 'Attempted') topicMap[topicName].attempted += 1;
+    else if (p.status === 'Needs Revision') topicMap[topicName].needsRevision += 1;
   });
 
   const target50Progress = Math.min(100, Math.round((solved / 50) * 100));
   const stretch70Progress = Math.min(100, Math.round((solved / 70) * 100));
 
-  // Top patterns sorted by frequency
   const topPatterns = Object.entries(patterns)
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count);
+
+  const topicBreakdown = Object.values(topicMap)
+    .map((t) => ({
+      ...t,
+      percentage: t.total > 0 ? Math.round((t.solved / t.total) * 100) : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  const languageBreakdown = ['Java', 'C#', 'Python', 'Both']
+    .map((lang) => ({
+      language: lang,
+      total: languages[lang] || 0,
+      solved: languageSolved[lang] || 0,
+      percentage: (languages[lang] || 0) > 0 ? Math.round(((languageSolved[lang] || 0) / languages[lang]) * 100) : 0,
+    }))
+    .filter((l) => l.total > 0 || ['Java', 'C#', 'Python'].includes(l.language));
 
   return {
     total,
@@ -308,10 +386,14 @@ export function getDsaMetrics(problems = []) {
     needsRevision,
     attempted,
     notStarted,
+    dueForRevision,
     target50Progress,
     stretch70Progress,
     difficulty,
+    solvedDifficulty,
     topPatterns,
     languages,
+    languageBreakdown,
+    topicBreakdown,
   };
 }

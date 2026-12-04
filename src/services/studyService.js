@@ -4,14 +4,22 @@ import { getIndiaTodayDate } from './dashboardService.js';
 
 export const STUDY_SUBJECTS = [
   'Java',
+  'C#',
   'Python',
   'DSA',
-  'Full-Stack',
-  'Databases',
-  'Spring Boot',
+  'JavaScript',
+  'React',
+  'Node.js',
+  'Express.js',
+  'MongoDB',
+  'MERN',
+  'SQL',
   'System Design',
-  'Core CS',
-  'Revision',
+  'Project Development',
+  'Fitness',
+  'Graphic Design',
+  'Instagram Content Creation',
+  'Communication Skills',
   'Other',
 ];
 

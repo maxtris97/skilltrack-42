@@ -81,7 +81,7 @@ export default function PomodoroTimer({
   const [isCustom, setIsCustom] = useState(false);
   const [sessionCompleted, setSessionCompleted] = useState(false);
 
-  const initialTitleRef = useRef(typeof document !== 'undefined' ? document.title : 'SkillTrack 42');
+  const initialTitleRef = useRef(typeof document !== 'undefined' ? document.title : 'SkillTrack');
 
   // Handle Preset Selection
   const handleSelectPreset = (preset) => {
@@ -149,7 +149,7 @@ export default function PomodoroTimer({
       const mins = Math.floor(secondsLeft / 60);
       const secs = secondsLeft % 60;
       const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-      document.title = `(${formatted}) ${timerType === 'focus' ? '🎯 Focus' : '☕ Break'} - SkillTrack 42`;
+      document.title = `(${formatted}) ${timerType === 'focus' ? 'Focus' : 'Break'} - SkillTrack`;
     } else {
       document.title = initialTitleRef.current;
     }

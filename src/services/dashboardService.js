@@ -1,228 +1,321 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js';
+import {
+  getIndiaTodayDate,
+  getIndiaFutureDate,
+  getWeekRange,
+  getMonthRange,
+  shiftDateString,
+  computeCurrentStreak,
+} from '../utils/dateUtils.js';
+import { calculateLearningMetrics } from './dailyLearningService.js';
+import { computeHabitStats } from './habitService.js';
+import { isMissingRelationError } from './skillService.js';
+
+export { getIndiaTodayDate, getIndiaFutureDate };
 
 /**
- * Returns the current date in Indian Standard Time (IST / Asia/Kolkata) as 'YYYY-MM-DD'.
+ * Safe Supabase query helper that detects missing migration tables cleanly.
  */
-export function getIndiaTodayDate() {
+async function safeQuery(queryPromise) {
   try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const res = await queryPromise;
+    if (res.error) {
+      if (isMissingRelationError(res.error)) {
+        return { data: [], missing: true };
+      }
+      throw res.error;
+    }
+    return { data: res.data || [], missing: false };
   } catch (err) {
-    return new Date().toISOString().split('T')[0];
+    if (isMissingRelationError(err)) {
+      return { data: [], missing: true };
+    }
+    console.warn('Dashboard query warning:', err.message || err);
+    return { data: [], missing: false };
   }
 }
 
 /**
- * Returns a future date in Indian Standard Time (IST / Asia/Kolkata) as 'YYYY-MM-DD'.
- */
-export function getIndiaFutureDate(daysAhead = 0) {
-  try {
-    const d = new Date();
-    d.setDate(d.getDate() + daysAhead);
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
-  } catch (err) {
-    const d = new Date();
-    d.setDate(d.getDate() + daysAhead);
-    return d.toISOString().split('T')[0];
-  }
-}
-
-/**
- * Fetches all live aggregated dashboard metrics for the authenticated user.
- * Zero hardcoded statistics: all figures derived from actual Supabase records.
+ * Fetches live permanent Dashboard data for the authenticated user.
+ * Zero hardcoded demo numbers: 100% backed by real Supabase queries.
  */
 export async function fetchDashboardData(userId) {
+  const todayDate = getIndiaTodayDate();
+  const emptyState = {
+    todayDate,
+    migrationRequired: false,
+    hasAnyData: false,
+    todayStudyHours: 0,
+    todayStudyMinutes: 0,
+    todayCompletedTasks: 0,
+    todayTotalTasks: 0,
+    totalLearningHours: 0,
+    currentStreak: 0,
+    activeSkillsCount: 0,
+    totalTopicsCount: 0,
+    completedTopicsCount: 0,
+    dsaSolved: 0,
+    dsaAttempted: 0,
+    dsaTotal: 0,
+    activeProjectsCount: 0,
+    dailyHabitRate: 0,
+    dailyHabitsCompleted: 0,
+    dailyHabitsTotal: 0,
+    weeklyStudyHours: 0,
+    weeklyGoalHours: 14,
+    weeklyProgressPercent: 0,
+    monthlyStudyHours: 0,
+    monthlyActiveDays: 0,
+    monthlyProgressPercent: 0,
+    studyActivitySeries: [],
+    skillDistribution: [],
+    weeklyProductivitySeries: [],
+    recentActivity: [],
+    todayTasks: [],
+    upcomingRevisions: [],
+    // Legacy compatibility fields
+    studyHours: '0.0',
+    overallProgress: 0,
+    completedDays: 0,
+    totalDays: 0,
+    completedCurriculumTasks: 0,
+    totalCurriculumTasks: 0,
+    pendingTasks: 0,
+    backlogCount: 0,
+    totalTopicsTracked: 0,
+    confidentTopicsCount: 0,
+    needsPracticeCount: 0,
+    dueRevisionCount: 0,
+    overdueRevisionCount: 0,
+    upcomingRevisionCount: 0,
+    subjectBreakdown: [],
+  };
+
   if (!isSupabaseConfigured || !supabase || !userId) {
-    return {
-      hasData: false,
-      completedDays: 0,
-      totalDays: 42,
-      studyHours: '0.0',
-      dsaSolved: 0,
-      pendingTasks: 0,
-      totalCurriculumTasks: 0,
-      completedCurriculumTasks: 0,
-      overallProgress: 0,
-      totalTopicsTracked: 0,
-      confidentTopicsCount: 0,
-      needsPracticeCount: 0,
-      learningTopicsCount: 0,
-      dueRevisionCount: 0,
-      overdueRevisionCount: 0,
-      upcomingRevisionCount: 0,
-      subjectBreakdown: [],
-      todayFocus: null,
-      backlogCount: 0,
-    };
+    return emptyState;
   }
 
-  try {
-    const todayDate = getIndiaTodayDate();
+  const lookback90 = shiftDateString(todayDate, -90);
+  const { start: monthStart, end: monthEnd } = getMonthRange(todayDate);
 
-    // 1. Fetch days
-    const { data: days, error: daysErr } = await supabase
-      .from('learning_days')
-      .select('id, day_number, study_date, title, status, notes')
-      .eq('user_id', userId)
-      .order('day_number', { ascending: true });
+  const [
+    profileRes,
+    skillsRes,
+    topicsRes,
+    logsRes,
+    tasksRes,
+    dsaRes,
+    projectsRes,
+    habitsRes,
+    habitLogsRes,
+  ] = await Promise.all([
+    safeQuery(supabase.from('user_profiles').select('*').eq('id', userId).maybeSingle()),
+    safeQuery(supabase.from('skills').select('*').eq('user_id', userId).eq('is_archived', false)),
+    safeQuery(supabase.from('skill_topics').select('*, skills(name, color)').eq('user_id', userId)),
+    safeQuery(supabase.from('study_logs').select('*').eq('user_id', userId).order('study_date', { ascending: false })),
+    safeQuery(supabase.from('learning_tasks').select('*').eq('user_id', userId).order('scheduled_date', { ascending: false })),
+    safeQuery(supabase.from('dsa_problems').select('*').eq('user_id', userId).order('updated_at', { ascending: false })),
+    safeQuery(supabase.from('projects').select('*').eq('user_id', userId)),
+    safeQuery(supabase.from('habits').select('*').eq('user_id', userId).eq('is_archived', false)),
+    safeQuery(supabase.from('habit_logs').select('*').eq('user_id', userId).gte('log_date', lookback90)),
+  ]);
 
-    if (daysErr) throw daysErr;
+  const migrationRequired =
+    skillsRes.missing || topicsRes.missing || projectsRes.missing || habitsRes.missing;
 
-    // 2. Fetch non-backlog tasks
-    const { data: tasks, error: tasksErr } = await supabase
-      .from('learning_tasks')
-      .select('id, learning_day_id, subject, topic, task_title, description, estimated_minutes, is_completed, task_status, scheduled_date, is_backlog')
-      .eq('user_id', userId);
+  const profile = profileRes.data && !Array.isArray(profileRes.data) ? profileRes.data : null;
+  const skills = Array.isArray(skillsRes.data) ? skillsRes.data : [];
+  const topics = Array.isArray(topicsRes.data) ? topicsRes.data : [];
+  const logs = Array.isArray(logsRes.data) ? logsRes.data : [];
+  const tasks = Array.isArray(tasksRes.data) ? tasksRes.data : [];
+  const dsaProblems = Array.isArray(dsaRes.data) ? dsaRes.data : [];
+  const projects = Array.isArray(projectsRes.data) ? projectsRes.data : [];
+  const habits = Array.isArray(habitsRes.data) ? habitsRes.data : [];
+  const habitLogs = Array.isArray(habitLogsRes.data) ? habitLogsRes.data : [];
 
-    if (tasksErr) throw tasksErr;
+  // 1. Learning logs metrics
+  const learningMetrics = calculateLearningMetrics(logs, todayDate);
 
-    // 3. Fetch study logs for total hours
-    const { data: studyLogs, error: logsErr } = await supabase
-      .from('study_logs')
-      .select('duration_minutes')
-      .eq('user_id', userId);
+  // Combine study log dates, habit completion dates, and DSA solved dates for holistic learning streak
+  const streakDatePool = [
+    ...logs.map((l) => l.study_date),
+    ...dsaProblems.filter((p) => p.status === 'Solved' && p.solved_date).map((p) => p.solved_date),
+    ...habitLogs.filter((h) => h.is_completed).map((h) => h.log_date),
+  ];
+  const currentStreak = computeCurrentStreak(streakDatePool, todayDate);
 
-    if (logsErr) throw logsErr;
+  // 2. Tasks
+  const todayTasks = tasks.filter((t) => t.scheduled_date === todayDate && !t.is_backlog);
+  const todayCompletedTasks = todayTasks.filter((t) => t.is_completed).length;
 
-    // 4. Fetch DSA problems (strictly 'Solved')
-    const { data: dsaProblems, error: dsaErr } = await supabase
-      .from('dsa_problems')
-      .select('id, status')
-      .eq('user_id', userId);
+  // 3. Skills & Topics
+  const activeSkills = skills.filter((s) => s.status === 'Active');
+  const completedTopicsCount = topics.filter(
+    (t) => t.status === 'Completed' || t.status === 'Confident'
+  ).length;
+  const overallTopicProgress =
+    topics.length > 0 ? Math.round((completedTopicsCount / topics.length) * 100) : 0;
 
-    if (dsaErr) throw dsaErr;
+  // 4. DSA strictly Solved
+  const dsaSolved = dsaProblems.filter((p) => p.status === 'Solved').length;
+  const dsaAttempted = dsaProblems.filter((p) => p.status === 'Attempted').length;
 
-    // 5. Fetch Topic Understanding counts and revision schedules
-    const { data: topics, error: topicsErr } = await supabase
-      .from('topic_understanding')
-      .select('id, status, self_rating, next_revision_date, last_revised_at')
-      .eq('user_id', userId);
+  // 5. Projects
+  const activeProjectsCount = projects.filter(
+    (p) => p.status === 'In Progress' || p.status === 'Planning'
+  ).length;
 
-    if (topicsErr) throw topicsErr;
+  // 6. Habits Today
+  const habitLogsByHabit = {};
+  habitLogs.forEach((hl) => {
+    if (!habitLogsByHabit[hl.habit_id]) habitLogsByHabit[hl.habit_id] = [];
+    habitLogsByHabit[hl.habit_id].push(hl);
+  });
 
-    // --- Calculations ---
+  let dailyHabitsCompleted = 0;
+  habits.forEach((h) => {
+    const st = computeHabitStats(h, habitLogsByHabit[h.id] || [], todayDate);
+    if (st.isCompletedToday) dailyHabitsCompleted += 1;
+  });
+  const dailyHabitsTotal = habits.length;
+  const dailyHabitRate =
+    dailyHabitsTotal > 0 ? Math.round((dailyHabitsCompleted / dailyHabitsTotal) * 100) : 0;
 
-    // Total study minutes from real study_logs
-    const totalMinutes = (studyLogs || []).reduce((acc, log) => acc + (log.duration_minutes || 0), 0);
-    const studyHours = (totalMinutes / 60).toFixed(1);
+  // 7. Weekly & Monthly Progress
+  const weeklyGoalHours = Number(profile?.weekly_goal_hours) || Math.round(((profile?.daily_goal_minutes || 120) * 7) / 60);
+  const weeklyProgressPercent = Math.min(
+    100,
+    Math.round((learningMetrics.weekHours / Math.max(1, weeklyGoalHours)) * 100)
+  );
 
-    // DSA metrics: strictly count 'Solved'
-    const dsaSolved = (dsaProblems || []).filter((p) => p.status === 'Solved').length;
+  const monthActiveSet = new Set(
+    logs.filter((l) => l.study_date >= monthStart && l.study_date <= monthEnd).map((l) => l.study_date)
+  );
+  const dayOfMonth = Math.max(1, Number(todayDate.split('-')[2]) || 1);
+  const monthlyProgressPercent = Math.min(
+    100,
+    Math.round((monthActiveSet.size / dayOfMonth) * 100)
+  );
 
-    // Tasks metrics
-    const nonBacklogTasks = (tasks || []).filter((t) => !t.is_backlog);
-    const backlogCount = (tasks || []).filter((t) => t.is_backlog).length;
-    const completedTasks = nonBacklogTasks.filter((t) => t.is_completed).length;
-    const pendingTasks = nonBacklogTasks.filter((t) => !t.is_completed).length;
-    const totalTasksCount = nonBacklogTasks.length;
-    const overallProgress = totalTasksCount > 0 ? Math.round((completedTasks / totalTasksCount) * 100) : 0;
-
-    // Completed days: days marked 'Completed' OR days where all tasks are completed
-    let completedDaysCount = 0;
-    if (days && days.length > 0) {
-      completedDaysCount = days.filter((d) => {
-        if (d.status === 'Completed') return true;
-        const dayTasks = nonBacklogTasks.filter((t) => t.learning_day_id === d.id);
-        return dayTasks.length > 0 && dayTasks.every((t) => t.is_completed);
-      }).length;
+  // 8. Upcoming & Due Revisions (Topics + DSA)
+  const upcomingRevisions = [];
+  topics.forEach((t) => {
+    if (t.revision_date || t.status === 'Needs Practice') {
+      upcomingRevisions.push({
+        id: `topic-${t.id}`,
+        type: 'Topic',
+        title: t.title,
+        subtitle: t.skills?.name || 'Skill Topic',
+        date: t.revision_date,
+        isOverdue: Boolean(t.revision_date && t.revision_date < todayDate),
+        isDueToday: !t.revision_date || t.revision_date === todayDate,
+      });
     }
-
-    // Topic confidence and revision metrics
-    const totalTopicsTracked = (topics || []).length;
-    const confidentTopicsCount = (topics || []).filter((t) => t.status === 'Confident').length;
-    const needsPracticeCount = (topics || []).filter((t) => t.status === 'Needs Practice').length;
-    const learningTopicsCount = (topics || []).filter((t) => t.status === 'Learning').length;
-    const dueRevisionCount = (topics || []).filter(
-      (t) => t.next_revision_date && t.next_revision_date <= todayDate
-    ).length;
-    const overdueRevisionCount = (topics || []).filter(
-      (t) => t.next_revision_date && t.next_revision_date < todayDate
-    ).length;
-    const upcomingRevisionCount = (topics || []).filter(
-      (t) => t.next_revision_date && t.next_revision_date > todayDate
-    ).length;
-
-    // Subject breakdown calculation
-    const subjectMap = {};
-    nonBacklogTasks.forEach((t) => {
-      const subj = t.subject || 'Other';
-      if (!subjectMap[subj]) {
-        subjectMap[subj] = { total: 0, completed: 0 };
-      }
-      subjectMap[subj].total += 1;
-      if (t.is_completed) {
-        subjectMap[subj].completed += 1;
-      }
-    });
-
-    const subjectBreakdown = Object.entries(subjectMap).map(([subject, stats]) => ({
-      subject,
-      total: stats.total,
-      completed: stats.completed,
-      percentage: stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0,
-    })).sort((a, b) => b.total - a.total);
-
-    // Determine Today's Focus
-    // Find day matching Indian local date. If current date is before Day 1 (Nov 20, 2026), default to Day 1.
-    let todayDay = null;
-    if (days && days.length > 0) {
-      todayDay = days.find((d) => d.study_date === todayDate) || days[0];
-      if (todayDay) {
-        // Attach today's scheduled tasks (excluding backlog)
-        const scheduledTasks = (tasks || []).filter(
-          (t) => (t.learning_day_id === todayDay.id || t.scheduled_date === todayDay.study_date) && !t.is_backlog
-        );
-        todayDay = {
-          ...todayDay,
-          tasks: scheduledTasks,
-          isUpcoming: todayDate < todayDay.study_date,
-        };
-      }
+  });
+  dsaProblems.forEach((p) => {
+    if (p.next_revision_date || p.status === 'Needs Revision') {
+      upcomingRevisions.push({
+        id: `dsa-${p.id}`,
+        type: 'DSA',
+        title: p.problem_name,
+        subtitle: `${p.topic} • ${p.difficulty}`,
+        date: p.next_revision_date,
+        isOverdue: Boolean(p.next_revision_date && p.next_revision_date < todayDate),
+        isDueToday: !p.next_revision_date || p.next_revision_date === todayDate,
+      });
     }
+  });
+  upcomingRevisions.sort((a, b) => (a.date || '0000').localeCompare(b.date || '0000'));
 
-    return {
-      hasData: (days && days.length > 0) || (tasks && tasks.length > 0),
-      completedDays: completedDaysCount,
-      totalDays: days?.length || 42,
-      studyHours,
-      dsaSolved,
-      pendingTasks,
-      totalCurriculumTasks: totalTasksCount,
-      completedCurriculumTasks: completedTasks,
-      overallProgress,
-      totalTopicsTracked,
-      confidentTopicsCount,
-      needsPracticeCount,
-      learningTopicsCount,
-      dueRevisionCount,
-      overdueRevisionCount,
-      upcomingRevisionCount,
-      subjectBreakdown,
-      todayFocus: todayDay,
-      backlogCount,
-    };
-  } catch (err) {
-    console.error('Error fetching dashboard data:', err);
-    return {
-      hasData: false,
-      error: err.message,
-      completedDays: 0,
-      totalDays: 42,
-      studyHours: '0.0',
-      dsaSolved: 0,
-      pendingTasks: 0,
-      totalCurriculumTasks: 0,
-      completedCurriculumTasks: 0,
-      overallProgress: 0,
-      totalTopicsTracked: 0,
-      confidentTopicsCount: 0,
-      needsPracticeCount: 0,
-      learningTopicsCount: 0,
-      dueRevisionCount: 0,
-      overdueRevisionCount: 0,
-      upcomingRevisionCount: 0,
-      subjectBreakdown: [],
-      todayFocus: null,
-      backlogCount: 0,
-    };
-  }
+  // 9. Recent Activity feed (Study logs + DSA solved + Projects updated)
+  const recentActivity = [
+    ...logs.slice(0, 6).map((l) => ({
+      id: `log-${l.id}`,
+      type: 'study',
+      title: `${l.subject}${l.topic ? `: ${l.topic}` : ''}`,
+      meta: `${l.duration_minutes} mins • Rating ${l.productivity_rating || 3}/5`,
+      date: l.study_date,
+      timestamp: l.created_at,
+    })),
+    ...dsaProblems
+      .filter((p) => p.status === 'Solved')
+      .slice(0, 4)
+      .map((p) => ({
+        id: `dsa-${p.id}`,
+        type: 'dsa',
+        title: `Solved ${p.problem_name}`,
+        meta: `${p.difficulty} • ${p.language}`,
+        date: p.solved_date || p.updated_at?.split('T')[0],
+        timestamp: p.updated_at,
+      })),
+  ]
+    .sort((a, b) => (b.timestamp || b.date || '').localeCompare(a.timestamp || a.date || ''))
+    .slice(0, 8);
+
+  const dueRevisionCount = upcomingRevisions.filter((r) => r.isDueToday || r.isOverdue).length;
+  const overdueRevisionCount = upcomingRevisions.filter((r) => r.isOverdue).length;
+  const upcomingRevisionCount = upcomingRevisions.filter((r) => !r.isOverdue && !r.isDueToday).length;
+
+  const hasAnyData =
+    skills.length > 0 ||
+    topics.length > 0 ||
+    logs.length > 0 ||
+    dsaProblems.length > 0 ||
+    projects.length > 0 ||
+    habits.length > 0;
+
+  return {
+    todayDate,
+    migrationRequired,
+    hasAnyData,
+    todayStudyHours: learningMetrics.todayHours,
+    todayStudyMinutes: learningMetrics.todayMinutes,
+    todayCompletedTasks,
+    todayTotalTasks: todayTasks.length,
+    totalLearningHours: learningMetrics.totalHours,
+    currentStreak,
+    activeSkillsCount: activeSkills.length,
+    totalTopicsCount: topics.length,
+    completedTopicsCount,
+    dsaSolved,
+    dsaAttempted,
+    dsaTotal: dsaProblems.length,
+    activeProjectsCount,
+    dailyHabitRate,
+    dailyHabitsCompleted,
+    dailyHabitsTotal,
+    weeklyStudyHours: learningMetrics.weekHours,
+    weeklyGoalHours,
+    weeklyProgressPercent,
+    monthlyStudyHours: learningMetrics.monthHours,
+    monthlyActiveDays: monthActiveSet.size,
+    monthlyProgressPercent,
+    studyActivitySeries: learningMetrics.last14Days,
+    skillDistribution: learningMetrics.skillDistribution,
+    weeklyProductivitySeries: learningMetrics.weeklySeries,
+    recentActivity,
+    todayTasks,
+    upcomingRevisions: upcomingRevisions.slice(0, 6),
+    // Legacy compatibility fields for existing components / ReportsPage
+    studyHours: learningMetrics.totalHours.toFixed(1),
+    overallProgress: overallTopicProgress,
+    completedDays: learningMetrics.activeDaysCount,
+    totalDays: Math.max(1, learningMetrics.activeDaysCount),
+    completedCurriculumTasks: completedTopicsCount,
+    totalCurriculumTasks: topics.length,
+    pendingTasks: tasks.filter((t) => !t.is_completed && !t.is_backlog).length,
+    backlogCount: tasks.filter((t) => t.is_backlog).length,
+    totalTopicsTracked: topics.length,
+    confidentTopicsCount: topics.filter((t) => t.status === 'Confident' || t.status === 'Completed').length,
+    needsPracticeCount: topics.filter((t) => t.status === 'Needs Practice').length,
+    dueRevisionCount,
+    overdueRevisionCount,
+    upcomingRevisionCount,
+    subjectBreakdown: learningMetrics.skillDistribution.map((s) => ({
+      subject: s.skill,
+      total: s.minutes,
+      completed: s.minutes,
+      percentage: s.percentage,
+    })),
+  };
 }

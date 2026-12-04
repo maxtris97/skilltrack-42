@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Loader2,
   AlertCircle,
-  Clock,
   Sparkles,
   Bug,
   BookOpen,
@@ -20,7 +19,7 @@ import { getIndiaTodayDate } from '../../services/dashboardService';
 
 const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];
 const STATUSES = ['Not Started', 'Attempted', 'Solved', 'Needs Revision'];
-const LANGUAGES = ['Java', 'Python', 'Both'];
+const LANGUAGES = ['Java', 'C#', 'Python', 'Both'];
 
 export default function DsaModal({
   isOpen,
@@ -45,6 +44,8 @@ export default function DsaModal({
   const [mistakes, setMistakes] = useState('');
   const [revisionNotes, setRevisionNotes] = useState('');
   const [solvedDate, setSolvedDate] = useState('');
+  const [nextRevisionDate, setNextRevisionDate] = useState('');
+  const [attemptsCount, setAttemptsCount] = useState(1);
   const [activeTab, setActiveTab] = useState('approaches'); // 'approaches' | 'mistakes' | 'notes'
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -67,6 +68,8 @@ export default function DsaModal({
       setMistakes(initialData.mistakes || '');
       setRevisionNotes(initialData.revision_notes || '');
       setSolvedDate(initialData.solved_date || '');
+      setNextRevisionDate(initialData.next_revision_date || '');
+      setAttemptsCount(initialData.attempts_count || 1);
     } else {
       setProblemName('');
       setProblemUrl('');
@@ -83,6 +86,8 @@ export default function DsaModal({
       setMistakes('');
       setRevisionNotes('');
       setSolvedDate(today);
+      setNextRevisionDate('');
+      setAttemptsCount(1);
     }
     setErrorMsg('');
     setActiveTab('approaches');
@@ -113,6 +118,8 @@ export default function DsaModal({
       mistakes,
       revision_notes: revisionNotes,
       solved_date: status === 'Solved' ? solvedDate || today : null,
+      next_revision_date: nextRevisionDate || null,
+      attempts_count: Math.max(1, Number(attemptsCount) || 1),
     };
 
     onSubmit(payload);
@@ -295,21 +302,49 @@ export default function DsaModal({
             </div>
           </div>
 
-          {/* Solved Date (if Solved) */}
-          {status === 'Solved' && (
-            <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-emerald-400 shrink-0" />
-                <span className="text-emerald-300 font-medium">Solved Date:</span>
+          {/* Solved Date, Next Revision & Attempts */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-surface-border bg-surface-subtle/50 p-3 text-xs">
+            {status === 'Solved' ? (
+              <div className="space-y-1">
+                <label className="text-emerald-300 font-medium block">Solved Date</label>
+                <input
+                  type="date"
+                  value={solvedDate || today}
+                  onChange={(e) => setSolvedDate(e.target.value)}
+                  className="w-full rounded-lg border border-surface-border bg-surface px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none font-mono"
+                />
               </div>
+            ) : (
+              <div className="space-y-1">
+                <label className="text-slate-400 font-medium block">Solved Date</label>
+                <div className="rounded-lg border border-surface-border/50 bg-surface px-2.5 py-1.5 text-xs text-slate-500 italic">
+                  Cleared until Solved
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="text-amber-300 font-medium block">Revision Reminder Date</label>
               <input
                 type="date"
-                value={solvedDate || today}
-                onChange={(e) => setSolvedDate(e.target.value)}
-                className="rounded-lg border border-surface-border bg-surface px-2.5 py-1 text-xs text-white focus:border-emerald-500 focus:outline-none font-mono"
+                value={nextRevisionDate}
+                onChange={(e) => setNextRevisionDate(e.target.value)}
+                className="w-full rounded-lg border border-surface-border bg-surface px-2.5 py-1.5 text-xs text-white focus:border-amber-500 focus:outline-none font-mono"
               />
             </div>
-          )}
+
+            <div className="space-y-1">
+              <label className="text-slate-300 font-medium block">Attempts Count</label>
+              <input
+                type="number"
+                min="1"
+                max="99"
+                value={attemptsCount}
+                onChange={(e) => setAttemptsCount(e.target.value)}
+                className="w-full rounded-lg border border-surface-border bg-surface px-2.5 py-1.5 text-xs text-white focus:border-indigo-500 focus:outline-none font-mono"
+              />
+            </div>
+          </div>
 
           {/* Tab Navigation */}
           <div className="flex border-b border-surface-border text-xs gap-1 pt-1">

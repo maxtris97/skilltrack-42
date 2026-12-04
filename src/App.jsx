@@ -5,12 +5,16 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
 
 import DashboardPage from './pages/DashboardPage';
-import PlannerPage from './pages/PlannerPage';
-import TopicsPage from './pages/TopicsPage';
+import SkillsPage from './pages/SkillsPage';
+import RoadmapsPage from './pages/RoadmapsPage';
+import DailyLearningPage from './pages/DailyLearningPage';
 import DsaPage from './pages/DsaPage';
+import ProjectsPage from './pages/ProjectsPage';
+import ProjectDetailPage from './pages/ProjectDetailPage';
+import HabitsPage from './pages/HabitsPage';
+import RevisionsPage from './pages/RevisionsPage';
+import AnalyticsPage from './pages/AnalyticsPage';
 import NotesPage from './pages/NotesPage';
-import StudyTimePage from './pages/StudyTimePage';
-import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
 import AuthPage from './pages/AuthPage';
 
@@ -21,17 +25,27 @@ export default function App() {
         {/* Public Authentication Route */}
         <Route path="/auth" element={<AuthPage />} />
 
-        {/* Protected Dashboard Layout and Sub-routes */}
+        {/* Protected Permanent Application Shell */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />
-            <Route path="/planner" element={<PlannerPage />} />
-            <Route path="/topics" element={<TopicsPage />} />
+            <Route path="/skills" element={<SkillsPage />} />
+            <Route path="/roadmaps" element={<RoadmapsPage />} />
+            <Route path="/daily-learning" element={<DailyLearningPage />} />
             <Route path="/dsa" element={<DsaPage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/projects/:projectId" element={<ProjectDetailPage />} />
+            <Route path="/habits" element={<HabitsPage />} />
+            <Route path="/revisions" element={<RevisionsPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/notes" element={<NotesPage />} />
-            <Route path="/study-time" element={<StudyTimePage />} />
-            <Route path="/reports" element={<ReportsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+
+            {/* Legacy route aliases preserved safely */}
+            <Route path="/planner" element={<Navigate to="/roadmaps" replace />} />
+            <Route path="/topics" element={<Navigate to="/roadmaps" replace />} />
+            <Route path="/study-time" element={<Navigate to="/daily-learning" replace />} />
+            <Route path="/reports" element={<Navigate to="/analytics" replace />} />
           </Route>
         </Route>
 

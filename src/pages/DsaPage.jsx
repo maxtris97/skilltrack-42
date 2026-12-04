@@ -23,9 +23,10 @@ import {
   updateDsaProblem,
   deleteDsaProblem,
   quickUpdateDsaStatus,
+  logDsaAttempt,
   getDsaMetrics,
   DSA_TOPICS,
-  DSA_PATTERNS,
+  DSA_LANGUAGES,
 } from '../services/dsaService';
 import DsaProblemCard from '../components/dsa/DsaProblemCard';
 import DsaModal from '../components/dsa/DsaModal';
@@ -34,7 +35,9 @@ import EmptyState from '../components/common/EmptyState';
 import ProgressBar from '../components/common/ProgressBar';
 
 export default function DsaPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const targetCount = Number(profile?.target_dsa_count) || 50;
+  const stretchCount = Number(profile?.stretch_dsa_count) || Math.max(70, targetCount + 20);
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -121,7 +124,11 @@ export default function DsaPage() {
 
         // Language filter
         if (languageFilter !== 'all') {
-          if (p.language !== languageFilter && p.language !== 'Both') return false;
+          if (languageFilter === 'Java' || languageFilter === 'Python') {
+            if (p.language !== languageFilter && p.language !== 'Both') return false;
+          } else if (p.language !== languageFilter) {
+            return false;
+          }
         }
 
         return true;
@@ -134,17 +141,26 @@ export default function DsaPage() {
         }
         if (sortBy === 'difficulty_asc') {
           const weight = { Easy: 1, Medium: 2, Hard: 3 };
-          return (weight[a.difficulty] || 0) - (weight[b.difficulty] || 0);
+          const target50Progress = Math.min(100, Math.round((metrics.solved / targetCount) * 100));
+  const stretch70Progress = Math.min(100, Math.round((metrics.solved / stretchCount) * 100));
+
+  return (weight[a.difficulty] || 0) - (weight[b.difficulty] || 0);
         }
         if (sortBy === 'difficulty_desc') {
           const weight = { Easy: 1, Medium: 2, Hard: 3 };
-          return (weight[b.difficulty] || 0) - (weight[a.difficulty] || 0);
+          const target50Progress = Math.min(100, Math.round((metrics.solved / targetCount) * 100));
+  const stretch70Progress = Math.min(100, Math.round((metrics.solved / stretchCount) * 100));
+
+  return (weight[b.difficulty] || 0) - (weight[a.difficulty] || 0);
         }
         if (sortBy === 'name') {
           return a.problem_name.localeCompare(b.problem_name);
         }
         // Default: updated_at desc
-        return (b.updated_at || '').localeCompare(a.updated_at || '');
+        const target50Progress = Math.min(100, Math.round((metrics.solved / targetCount) * 100));
+  const stretch70Progress = Math.min(100, Math.round((metrics.solved / stretchCount) * 100));
+
+  return (b.updated_at || '').localeCompare(a.updated_at || '');
       });
   }, [problems, searchQuery, statusFilter, difficultyFilter, topicFilter, languageFilter, sortBy]);
 
@@ -211,6 +227,19 @@ export default function DsaPage() {
     }
   };
 
+  const handleLogAttempt = async (problem) => {
+    const { data, error } = await logDsaAttempt(problem);
+    if (error) {
+      setFeedback({ text: error, type: 'error' });
+    } else if (data) {
+      setProblems((prev) => prev.map((p) => (p.id === problem.id ? { ...p, ...data } : p)));
+      setFeedback({
+        text: `Logged attempt #${data.attempts_count} for "${problem.problem_name}".`,
+        type: 'success',
+      });
+    }
+  };
+
   const handleDeleteConfirm = async () => {
     if (!problemToDelete) return;
     setActionLoading(true);
@@ -230,6 +259,9 @@ export default function DsaPage() {
       setActionLoading(false);
     }
   };
+
+  const target50Progress = Math.min(100, Math.round((metrics.solved / targetCount) * 100));
+  const stretch70Progress = Math.min(100, Math.round((metrics.solved / stretchCount) * 100));
 
   return (
     <div className="space-y-6">
@@ -259,7 +291,7 @@ export default function DsaPage() {
             DSA Problem Tracker
           </h1>
           <p className="text-xs sm:text-sm text-slate-400">
-            Target: 50 Problems • Stretch Goal: 70 Problems • Java (Primary) & Python
+            Track LeetCode & coding problems across Java, C#, and Python with patterns & revisions
           </p>
         </div>
 
@@ -293,11 +325,11 @@ export default function DsaPage() {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white">
-                Primary Goal: 50 Solved Problems
+                Primary Goal: {targetCount} Solved Problems
               </h2>
               <p className="text-xs text-slate-400">
                 <strong className="text-emerald-400 font-mono">{metrics.solved}</strong> of{' '}
-                <span className="font-mono">50</span> completed ({metrics.target50Progress}%)
+                <span className="font-mono">{targetCount}</span> completed ({target50Progress}%)
               </p>
             </div>
           </div>
@@ -305,10 +337,10 @@ export default function DsaPage() {
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1 text-xs font-medium text-violet-300">
               <Award className="h-3.5 w-3.5 text-violet-400" />
-              Stretch Goal: 70 ({metrics.stretch70Progress}%)
+              Stretch Goal: {stretchCount} ({stretch70Progress}%)
             </span>
             <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
-              {metrics.target50Progress}%
+              {target50Progress}%
             </span>
           </div>
         </div>
@@ -316,7 +348,7 @@ export default function DsaPage() {
         {/* Progress Bar */}
         <ProgressBar
           value={metrics.solved}
-          max={50}
+          max={targetCount}
           color="bg-emerald-500"
           height="h-3"
         />
@@ -328,8 +360,8 @@ export default function DsaPage() {
             <strong className="text-emerald-400">'Solved'</strong> count toward this goal.
           </span>
           <span>
-            Remaining to 50 Target:{' '}
-            <strong className="text-white font-mono">{Math.max(0, 50 - metrics.solved)}</strong>
+            Remaining to {targetCount} Target:{' '}
+            <strong className="text-white font-mono">{Math.max(0, targetCount - metrics.solved)}</strong>
           </span>
         </div>
       </div>
@@ -438,12 +470,72 @@ export default function DsaPage() {
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-slate-400 font-mono text-[11px]">
+        <div className="flex items-center gap-3 text-slate-400 font-mono text-[11px] flex-wrap">
           <span>Languages:</span>
-          <span>Java: <strong className="text-amber-400">{metrics.languages.Java}</strong></span>
-          <span>Python: <strong className="text-sky-400">{metrics.languages.Python}</strong></span>
+          <span>Java: <strong className="text-amber-400">{metrics.languages.Java || 0}</strong></span>
+          <span>C#: <strong className="text-purple-400">{metrics.languages['C#'] || 0}</strong></span>
+          <span>Python: <strong className="text-sky-400">{metrics.languages.Python || 0}</strong></span>
+          {metrics.dueForRevision > 0 && (
+            <span className="text-amber-300 font-semibold">
+              • {metrics.dueForRevision} due for revision
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Topic-wise & Language-wise Progress Summary */}
+      {problems.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-2xl border border-surface-border bg-surface p-4 space-y-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Topic-Wise Progress (Solved / Logged)
+            </h3>
+            <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+              {metrics.topicBreakdown.map((item) => (
+                <div key={item.topic} className="space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-200">{item.topic}</span>
+                    <span className="font-mono text-slate-400">
+                      {item.solved}/{item.total} ({item.percentage}%)
+                    </span>
+                  </div>
+                  <ProgressBar value={item.solved} max={Math.max(1, item.total)} color="bg-emerald-500" height="h-1.5" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-surface-border bg-surface p-4 space-y-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Language-Wise Progress (Java, C#, Python)
+            </h3>
+            <div className="space-y-2">
+              {metrics.languageBreakdown.map((item) => (
+                <div key={item.language} className="space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-200">{item.language}</span>
+                    <span className="font-mono text-slate-400">
+                      {item.solved} solved / {item.total} logged ({item.percentage}%)
+                    </span>
+                  </div>
+                  <ProgressBar
+                    value={item.solved}
+                    max={Math.max(1, item.total)}
+                    color={
+                      item.language === 'Java'
+                        ? 'bg-amber-500'
+                        : item.language === 'C#'
+                        ? 'bg-purple-500'
+                        : 'bg-sky-500'
+                    }
+                    height="h-1.5"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Filter Navigation Tabs */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs border-b border-surface-border">
@@ -478,7 +570,7 @@ export default function DsaPage() {
       </div>
 
       {/* Search and Secondary Filter Controls */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Search Input */}
         <div className="flex items-center gap-2 rounded-xl border border-surface-border bg-surface px-3 py-2 text-xs text-slate-300">
           <Search className="h-4 w-4 text-slate-400 shrink-0" />
@@ -536,6 +628,25 @@ export default function DsaPage() {
             {DSA_TOPICS.map((t) => (
               <option key={t} value={t} className="bg-surface text-white">
                 {t}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Language Filter */}
+        <div className="flex items-center gap-2 rounded-xl border border-surface-border bg-surface px-3 py-2 text-xs">
+          <Code2 className="h-4 w-4 text-slate-400 shrink-0" />
+          <select
+            value={languageFilter}
+            onChange={(e) => setLanguageFilter(e.target.value)}
+            className="w-full bg-transparent text-white focus:outline-none text-xs"
+          >
+            <option value="all" className="bg-surface text-white">
+              All Languages
+            </option>
+            {DSA_LANGUAGES.map((lang) => (
+              <option key={lang} value={lang} className="bg-surface text-white">
+                {lang}
               </option>
             ))}
           </select>
@@ -618,6 +729,7 @@ export default function DsaPage() {
               onEdit={handleOpenEdit}
               onDelete={handleOpenDelete}
               onStatusChange={handleStatusChange}
+              onLogAttempt={handleLogAttempt}
             />
           ))}
         </div>

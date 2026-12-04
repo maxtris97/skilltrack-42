@@ -199,11 +199,11 @@ export default function NoteCard({
       {/* Footer: Bidirectional link to Topic Tracker */}
       <div className="pt-2 border-t border-surface-border/40 flex items-center justify-between text-[11px]">
         <Link
-          to={`/topics?search=${encodeURIComponent(note.topic)}`}
+          to="/roadmaps"
           className="inline-flex items-center gap-1 text-violet-400 hover:text-violet-300 font-medium hover:underline"
         >
           <Brain className="h-3 w-3" />
-          <span>View "{note.topic}" in Topic Tracker →</span>
+          <span>Open Skill Roadmaps →</span>
         </Link>
       </div>
     </div>

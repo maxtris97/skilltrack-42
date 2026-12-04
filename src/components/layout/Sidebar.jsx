@@ -2,31 +2,36 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
-  CalendarCheck2,
-  Brain,
+  Compass,
+  Map,
+  CalendarDays,
   Code2,
-  BookOpen,
-  Clock,
+  FolderKanban,
+  Flame,
+  RotateCw,
   BarChart3,
   Settings,
   Sparkles,
+  Infinity as InfinityIcon,
 } from 'lucide-react';
 
-const NAV_ITEMS = [
+export const NAV_ITEMS = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: '42-Day Planner', path: '/planner', icon: CalendarCheck2 },
-  { name: 'Topic Mastery', path: '/topics', icon: Brain },
+  { name: 'My Skills', path: '/skills', icon: Compass },
+  { name: 'Roadmaps', path: '/roadmaps', icon: Map },
+  { name: 'Daily Learning', path: '/daily-learning', icon: CalendarDays },
   { name: 'DSA Tracker', path: '/dsa', icon: Code2 },
-  { name: 'Notes & Journal', path: '/notes', icon: BookOpen },
-  { name: 'Study Time', path: '/study-time', icon: Clock },
-  { name: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
-  { name: 'Settings & Profile', path: '/settings', icon: Settings },
+  { name: 'Projects', path: '/projects', icon: FolderKanban },
+  { name: 'Habits', path: '/habits', icon: Flame },
+  { name: 'Revisions', path: '/revisions', icon: RotateCw },
+  { name: 'Analytics', path: '/analytics', icon: BarChart3 },
+  { name: 'Settings', path: '/settings', icon: Settings },
 ];
 
 export default function Sidebar({ isCollapsed }) {
   return (
     <aside
-      className={`hidden lg:flex flex-col border-r border-surface-border bg-canvas/95 backdrop-blur-md transition-all duration-300 ease-in-out select-none ${
+      className={`hidden lg:flex flex-col border-r border-surface-border bg-canvas/95 backdrop-blur-md transition-all duration-200 select-none ${
         isCollapsed ? 'w-20' : 'w-64'
       }`}
     >
@@ -38,25 +43,26 @@ export default function Sidebar({ isCollapsed }) {
         {!isCollapsed && (
           <div className="flex flex-col overflow-hidden">
             <span className="font-bold text-sm tracking-tight text-white whitespace-nowrap">
-              SkillTrack <span className="text-indigo-400">42</span>
+              Skill<span className="text-indigo-400">Track</span>
             </span>
             <span className="text-[11px] text-slate-400 whitespace-nowrap">
-              Prep & Mastery
+              Learning & Growth OS
             </span>
           </div>
         )}
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 space-y-1.5 p-3 overflow-y-auto">
+      <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
               key={item.path}
               to={item.path}
+              end={item.path === '/'}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150 ${
+                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors duration-150 ${
                   isActive
                     ? 'bg-indigo-600/15 text-indigo-400 border border-indigo-500/30 font-semibold shadow-sm'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-surface/80 border border-transparent'
@@ -76,17 +82,19 @@ export default function Sidebar({ isCollapsed }) {
         <div className="p-3 border-t border-surface-border">
           <div className="rounded-xl border border-surface-border/80 bg-surface/50 p-3 text-xs">
             <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span>Target Period</span>
-              <span className="text-emerald-400 font-semibold">42 Days</span>
+              <span>Horizon</span>
+              <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                <InfinityIcon className="h-3.5 w-3.5" /> Lifelong
+              </span>
             </div>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Nov 20 – Dec 31, 2026
+              Skills, Habits, DSA & Projects
             </p>
           </div>
         </div>
       ) : (
         <div className="p-3 border-t border-surface-border flex justify-center">
-          <span className="text-[10px] font-bold text-indigo-400">42D</span>
+          <InfinityIcon className="h-4 w-4 text-indigo-400" />
         </div>
       )}
     </aside>

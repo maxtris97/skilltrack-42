@@ -293,11 +293,11 @@ export default function NotesPage() {
           </div>
 
           <Link
-            to={`/topics?search=${encodeURIComponent(topicParam)}`}
+            to="/roadmaps"
             className="inline-flex items-center gap-1 font-medium text-violet-300 hover:text-white hover:underline shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>View "{topicParam}" in Topic Tracker</span>
+            <span>View in Skill Roadmaps</span>
           </Link>
         </div>
       )}

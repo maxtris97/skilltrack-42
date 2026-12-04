@@ -21,6 +21,7 @@ export default function DsaProblemCard({
   onEdit,
   onDelete,
   onStatusChange,
+  onLogAttempt,
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -57,6 +58,13 @@ export default function DsaProblemCard({
         </span>
       );
     }
+    if (lang === 'C#') {
+      return (
+        <span className="rounded border border-purple-500/20 bg-purple-500/10 px-2 py-0.5 text-[10px] font-medium text-purple-300">
+          C#
+        </span>
+      );
+    }
     if (lang === 'Python') {
       return (
         <span className="rounded border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300">
@@ -66,7 +74,7 @@ export default function DsaProblemCard({
     }
     return (
       <span className="rounded border border-indigo-500/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-300">
-        Java & Python
+        {lang || 'Multiple'}
       </span>
     );
   };
@@ -187,32 +195,54 @@ export default function DsaProblemCard({
           </div>
         </div>
 
-        {/* Bottom Bar: Solved Date & Toggle */}
-        <div className="mt-3 flex items-center justify-between pt-2 border-t border-surface-border/40 text-[11px] text-slate-400">
-          <div className="flex items-center gap-2">
+        {/* Bottom Bar: Solved Date, Attempts, Revision & Toggle */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-surface-border/40 text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center gap-3">
             {problem.solved_date ? (
               <span className="flex items-center gap-1 font-mono">
                 <Clock className="h-3 w-3 text-emerald-400" />
-                Solved on: <strong className="text-slate-300">{problem.solved_date}</strong>
+                Solved: <strong className="text-slate-300">{problem.solved_date}</strong>
               </span>
             ) : (
               <span className="text-slate-500 italic">Not yet solved</span>
             )}
+
+            <span className="font-mono text-slate-400">
+              Attempts: <strong className="text-white">{problem.attempts_count || 1}</strong>
+            </span>
+
+            {problem.next_revision_date && (
+              <span className="font-mono text-amber-400">
+                Revise: {problem.next_revision_date}
+              </span>
+            )}
           </div>
 
-          {hasDetails && (
-            <button
-              onClick={() => setExpanded(!expanded)}
-              className="inline-flex items-center gap-1 font-medium text-slate-300 hover:text-white transition-colors"
-            >
-              <span>{expanded ? 'Hide Analysis' : 'View Analysis'}</span>
-              {expanded ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {onLogAttempt && (
+              <button
+                onClick={() => onLogAttempt(problem)}
+                className="rounded-md border border-surface-border bg-surface-subtle px-2 py-0.5 text-[10px] font-medium text-slate-300 hover:border-indigo-500/40 hover:text-white"
+                title="Record another attempt on this problem"
+              >
+                +1 Attempt
+              </button>
+            )}
+
+            {hasDetails && (
+              <button
+                onClick={() => setExpanded(!expanded)}
+                className="inline-flex items-center gap-1 font-medium text-slate-300 hover:text-white transition-colors"
+              >
+                <span>{expanded ? 'Hide Analysis' : 'View Analysis'}</span>
+                {expanded ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Expandable Technical Drawer */}

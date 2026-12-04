@@ -3,14 +3,16 @@ import { CURRICULUM_42_DAYS } from '../data/curriculum42Days.js';
 
 export const NOTE_SUBJECTS = [
   'Java',
+  'C#',
   'Python',
   'DSA',
-  'Full-Stack',
-  'Databases',
-  'Spring Boot',
+  'JavaScript',
+  'React',
+  'Node.js',
+  'SQL',
   'System Design',
-  'Programming',
-  'Git & DevOps',
+  'Project Development',
+  'Personal Development',
   'Other',
 ];
 
@@ -153,10 +155,16 @@ export async function fetchAvailableTopicsForNotes(userId) {
 
   if (isSupabaseConfigured && supabase && userId) {
     try {
-      const { data: userTopics } = await supabase
-        .from('topic_understanding')
-        .select('id, subject, topic')
-        .eq('user_id', userId);
+      const [{ data: userTopics }, { data: roadmapTopics }] = await Promise.all([
+        supabase
+          .from('topic_understanding')
+          .select('id, subject, topic')
+          .eq('user_id', userId),
+        supabase
+          .from('skill_topics')
+          .select('title, skills(name)')
+          .eq('user_id', userId),
+      ]);
 
       (userTopics || []).forEach((t) => {
         const key = `${t.subject}::${t.topic}`.toLowerCase();
@@ -167,6 +175,20 @@ export async function fetchAvailableTopicsForNotes(userId) {
             subject: t.subject,
             topic: t.topic,
             isEvaluated: true,
+          });
+        }
+      });
+
+      (roadmapTopics || []).forEach((t) => {
+        const subj = t.skills?.name || 'Other';
+        const key = `${subj}::${t.title}`.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          result.push({
+            id: null,
+            subject: subj,
+            topic: t.title,
+            isEvaluated: false,
           });
         }
       });
