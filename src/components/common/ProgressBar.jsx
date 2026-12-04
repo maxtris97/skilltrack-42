@@ -18,7 +18,7 @@ export default function ProgressBar({
           <span className="text-slate-400 font-mono">{percentage}%</span>
         </div>
       )}
-      <div className={`w-full bg-slate-800/80 rounded-full overflow-hidden border border-surface-border ${height}`}>
+      <div className={`w-full bg-surface-subtle rounded-full overflow-hidden border border-surface-border ${height}`}>
         <div
           className={`${color} ${height} rounded-full transition-all duration-500 ease-out`}
           style={{ width: `${percentage}%` }}

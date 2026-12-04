@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   Sparkles,
   Eye,
@@ -13,11 +14,14 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import ConfigWarningBanner from '../components/common/ConfigWarningBanner';
 
 export default function AuthPage() {
   const { user, signIn, signUp, resetPassword, updatePassword, isConfigured } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -155,7 +159,17 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-6 selection:bg-brand-primary selection:text-white">
+    <div className="relative flex min-h-screen items-center justify-center bg-canvas p-4 sm:p-6 selection:bg-brand-primary selection:text-white">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        className="fixed right-4 top-4 flex h-9 items-center gap-2 rounded-xl border border-surface-border bg-surface px-3 text-xs font-medium text-slate-300 hover:bg-surface-elevated hover:text-white transition-colors"
+        aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        aria-pressed={!isDark}
+      >
+        {isDark ? <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" /> : <Moon className="h-4 w-4 text-indigo-600" aria-hidden="true" />}
+        <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+      </button>
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center">

@@ -1,12 +1,22 @@
 import React from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Calendar, Menu, Sparkles, LogOut, BookOpen } from 'lucide-react';
+import { Calendar, Menu, Sparkles, LogOut, BookOpen, Sun, Moon } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../context/ThemeContext';
 import { getIndiaTodayDate, formatDisplayDate } from '../../utils/dateUtils';
 
 export default function Navbar({ onToggleSidebar, onOpenMobileNav }) {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, signOut, updateProfile } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
+
+  const handleToggleTheme = async () => {
+    const nextMode = isDark ? 'light' : 'dark';
+    toggleTheme();
+    if (user) {
+      await updateProfile({ theme_preference: nextMode });
+    }
+  };
 
   const todayIST = getIndiaTodayDate();
   const formattedDate = formatDisplayDate(todayIST, {
@@ -72,6 +82,22 @@ export default function Navbar({ onToggleSidebar, onOpenMobileNav }) {
           <BookOpen className="h-3.5 w-3.5 text-indigo-400" />
           <span>Journal</span>
         </Link>
+
+        {/* Light / Dark Theme Toggle */}
+        <button
+          type="button"
+          onClick={handleToggleTheme}
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-surface-border bg-surface text-slate-300 transition-colors hover:bg-surface-elevated hover:text-white cursor-pointer"
+          title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          aria-pressed={!isDark}
+        >
+          {isDark ? (
+            <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+          ) : (
+            <Moon className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+          )}
+        </button>
 
         {/* User Chip */}
         <Link

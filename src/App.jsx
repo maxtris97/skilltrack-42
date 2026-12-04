@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import AppLayout from './components/layout/AppLayout';
 
@@ -18,10 +19,26 @@ import NotesPage from './pages/NotesPage';
 import SettingsPage from './pages/SettingsPage';
 import AuthPage from './pages/AuthPage';
 
+function ProfileThemeSync() {
+  const { profile } = useAuth();
+  const { setThemeMode } = useTheme();
+
+  useEffect(() => {
+    const pref = profile?.theme_preference;
+    if (pref === 'light' || pref === 'dark' || pref === 'system') {
+      setThemeMode(pref);
+    }
+  }, [profile?.theme_preference, setThemeMode]);
+
+  return null;
+}
+
 export default function App() {
   return (
-    <AuthProvider>
-      <Routes>
+    <ThemeProvider>
+      <AuthProvider>
+        <ProfileThemeSync />
+        <Routes>
         {/* Public Authentication Route */}
         <Route path="/auth" element={<AuthPage />} />
 
@@ -52,6 +69,7 @@ export default function App() {
         {/* Catch-all redirect */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </AuthProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

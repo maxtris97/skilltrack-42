@@ -9,14 +9,14 @@ export default {
     extend: {
       colors: {
         canvas: {
-          DEFAULT: '#0B0F19',
-          alt: '#0F172A',
+          DEFAULT: 'rgb(var(--color-canvas) / <alpha-value>)',
+          alt: 'rgb(var(--color-canvas-alt) / <alpha-value>)',
         },
         surface: {
-          DEFAULT: '#161F30',
-          elevated: '#1A2438',
-          subtle: '#111827',
-          border: '#222F43',
+          DEFAULT: 'rgb(var(--color-surface) / <alpha-value>)',
+          elevated: 'rgb(var(--color-surface-elevated) / <alpha-value>)',
+          subtle: 'rgb(var(--color-surface-subtle) / <alpha-value>)',
+          border: 'rgb(var(--color-surface-border) / <alpha-value>)',
         },
         brand: {
           primary: '#6366F1',

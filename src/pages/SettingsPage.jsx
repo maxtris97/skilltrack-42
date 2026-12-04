@@ -13,18 +13,20 @@ import {
   Palette,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { initializeStarterWorkspace } from '../services/skillService';
 import { exportAllUserData, exportStudyLogsCsv } from '../services/exportService';
 import ConfigWarningBanner from '../components/common/ConfigWarningBanner';
 
 export default function SettingsPage() {
   const { user, profile, updateProfile, updatePassword, signOut, isConfigured } = useAuth();
+  const { themeMode, setThemeMode } = useTheme();
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
   const [dailyGoal, setDailyGoal] = useState(profile?.daily_goal_minutes || 120);
   const [weeklyGoalHours, setWeeklyGoalHours] = useState(profile?.weekly_goal_hours || 14);
   const [dsaTarget, setDsaTarget] = useState(profile?.target_dsa_count || 50);
-  const [themePreference, setThemePreference] = useState(profile?.theme_preference || 'dark');
+  const [themePreference, setThemePreference] = useState(profile?.theme_preference || themeMode || 'dark');
   const [pomodoroMinutes, setPomodoroMinutes] = useState(
     profile?.preferences?.pomodoro_minutes || 45
   );
@@ -262,11 +264,16 @@ export default function SettingsPage() {
               </label>
               <select
                 value={themePreference}
-                onChange={(e) => setThemePreference(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setThemePreference(next);
+                  setThemeMode(next);
+                }}
                 className="w-full rounded-xl border border-surface-border bg-surface-subtle px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
               >
-                <option value="dark">OLED Dark (Default)</option>
-                <option value="midnight">Deep Midnight Slate</option>
+                <option value="dark">OLED Dark</option>
+                <option value="light">Clean Light Mode</option>
+                <option value="system">System Default (Auto)</option>
               </select>
             </div>
             <div>

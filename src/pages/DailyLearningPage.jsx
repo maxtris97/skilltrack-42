@@ -608,7 +608,7 @@ export default function DailyLearningPage() {
                       className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                         t.is_completed
                           ? 'border-emerald-500 bg-emerald-500 text-slate-950'
-                          : 'border-slate-600 bg-slate-800'
+                          : 'border-surface-border bg-surface-subtle'
                       }`}
                     >
                       {t.is_completed && <Check className="h-3 w-3 stroke-[3]" />}
